@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- launch/turtlmap.launch without RViz, the acoustics visualizer and the rosbag player (run_log.sh plays the
+     bags); the parameters of the TURTLMap and Voxblox nodes are the same. -->
+<launch>
+    <arg name="config_file" default="$(find turtlmap)/param/br2config.yaml" />
+    <arg name="mapping" default="false" />
+    <arg name="mesh_file" default="" />
+    <arg name="voxel_size" default="0.05" />
+    <arg name="model" default="$(find bluerov_visualizer)/bluerov_model/BlueRov2_UI2024.urdf.xacro" />
+
+    <param name="/use_sim_time" value="true" />
+
+    <node name="turtlmap" pkg="turtlmap" type="turtlmap_node" output="screen">
+        <param name="config_file" value="$(arg config_file)" />
+    </node>
+
+    <group if="$(arg mapping)">
+        <param name="robot_description" command="$(find xacro)/xacro --inorder $(arg model)" />
+        <node name="robot_state_publisher" pkg="robot_state_publisher" type="robot_state_publisher" output="screen" />
+        <node name="map_to_world" pkg="tf2_ros" type="static_transform_publisher" args="0 0 0 1 0 0 0 map NED_imu" />
+        <node name="voxblox_node" pkg="voxblox_ros" type="tsdf_server" output="log" args="-alsologtostderr" clear_params="true">
+            <remap from="pointcloud" to="/zedm/zed_node/point_cloud/cloud_registered" />
+            <remap from="transform" to="/kinect/vrpn_client/estimated_transform" />
+            <param name="tsdf_voxel_size" value="$(arg voxel_size)" />
+            <param name="tsdf_voxels_per_side" value="16" />
+            <param name="voxel_carving_enabled" value="true" />
+            <param name="color_mode" value="color" />
+            <param name="use_tf_transforms" value="true" />
+            <param name="update_mesh_every_n_sec" value="1.0" />
+            <param name="min_time_between_msgs_sec" value="0.0" />
+            <param name="method" value="fast" />
+            <param name="use_const_weight" value="false" />
+            <param name="allow_clear" value="true" />
+            <param name="verbose" value="true" />
+            <rosparam file="$(find voxblox_ros)/cfg/cow_and_lady.yaml" />
+            <param name="mesh_filename" value="$(arg mesh_file)" />
+            <param name="world_frame" value="NED_imu" />
+        </node>
+    </group>
+</launch>
